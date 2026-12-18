@@ -30,7 +30,10 @@ class UsersData:
     def add_user_with_timezone(self, user_id: str, user_timezone: str):
         try:
             data = self.data
-            data["users"][str(user_id)] = {"timezone": user_timezone, "limit": 20}
+            if str(user_id) not in data["users"]:
+                data["users"][str(user_id)] = {"timezone": user_timezone, "limit": 20}
+            else:
+                data["users"][str(user_id)]["timezone"] = user_timezone
             self.data = data
         except Exception as err:
             raise err

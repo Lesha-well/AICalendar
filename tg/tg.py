@@ -5,14 +5,14 @@ import json
 
 from aiogram import Bot, Dispatcher, Router, F
 from aiogram.filters import CommandStart
-from aiogram.types import Message
+from aiogram.types import Message, BufferedInputFile
 from aiogram.client.session.aiohttp import AiohttpSession
 
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from aiogram.types import CallbackQuery
 
-from data.users import USERS_DATA
 from ai.ai_model import Model
+import services.event_service
 
 
 load_dotenv()
@@ -66,7 +66,7 @@ async def timezone_selected(callback: CallbackQuery):
     await callback.message.edit_reply_markup(reply_markup=None)
 
     try:
-        USERS_DATA.add_user_with_timezone(str(callback.from_user.id), utc_offset)
+        services.event_service.create_user(str(callback.from_user.id), utc_offset)
         await callback.message.answer(f"Выбран часовой пояс МСК{offset:+}.")
     except Exception as err:
         await callback.message.answer(f"Не удалось выбрать часовой пояс. Будет использован МСК")
@@ -80,18 +80,17 @@ async def timezone_selected(callback: CallbackQuery):
 @router.message(F.text)
 async def event_create(message: Message, model: Model):
     user_id = str(message.from_user.id)
-    user_limit = USERS_DATA.get_user_limit(user_id)
-    if user_limit > 0:
 
-        try:
-            event = await model.ask(message.text, USERS_DATA.get_user_timezone(user_id))
-            await message.answer(json.dumps(event))
-            USERS_DATA.decrement_user_limit(user_id)
-        except Exception as err:
-            await message.answer("Ошибка в формировании события" + f"{type(err).__name__}{err}")
+    try:
+        res = await services.event_service.create_event(user_id, message.text, model)
+        if res.message:
+            await message.answer(res.message)
+            return
 
-    else:
-        await message.answer(message.text + "\nПотрачен лимит сообщений.")
+        document = BufferedInputFile(res.ics_data, filename=res.filename)
+        await message.answer_document(document, caption="Готово! Нажми, чтобы добавить в календарь.")
+    except Exception as err:
+        await message.answer("Ошибка в формировании события" + f"{type(err).__name__} {err}")
 
 
 async def bot_main(model: Model):
@@ -103,4 +102,4 @@ async def bot_main(model: Model):
 
 
 if __name__ == '__main__':
-    asyncio.run(bot_main())
+    asyncio.run(bot_main(model=Model()))
