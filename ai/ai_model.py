@@ -1,6 +1,6 @@
 import os
 import json
-from dotenv import load_dotenv, find_dotenv
+from dotenv import load_dotenv
 
 from openai import AsyncOpenAI
 import ai.prompt

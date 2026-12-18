@@ -1,13 +1,14 @@
 from ai.ai_model import Model
+
+from tg.tg import bot_main
+
 import asyncio
 
 
-async def main():
+async def __main__():
+    await bot_main(model=Model())
 
-    m = Model()
 
-    res = await m.ask('Мне надо послезавтра ровно в 15:00 составить подробное расписание на следующую среду')
-    print(m.get_spent_tokens())
-    print(res)
+if __name__ == "__main__":
+    asyncio.run(__main__())
 
-asyncio.run(main())
