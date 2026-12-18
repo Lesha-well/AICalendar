@@ -6,9 +6,11 @@ import asyncio
 
 
 async def __main__():
-    await bot_main(model=Model())
-
+    model = Model()
+    try:
+        await bot_main(model)
+    finally:
+        await model.close()
 
 if __name__ == "__main__":
     asyncio.run(__main__())
-

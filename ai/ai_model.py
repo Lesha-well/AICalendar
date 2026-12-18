@@ -40,6 +40,9 @@ class Model:
         self._total_input_tokens += input_tokens
         self._total_output_tokens += output_tokens
 
+    async def close(self):
+        await self._client.close()
+
     def get_spent_tokens(self) -> dict[str, int]:
         return {
             "input_tokens": self._total_input_tokens,

@@ -1,15 +1,12 @@
 import os
 import asyncio
 from dotenv import load_dotenv
-import json
 
 from aiogram import Bot, Dispatcher, Router, F
 from aiogram.filters import CommandStart
-from aiogram.types import Message, BufferedInputFile
 from aiogram.client.session.aiohttp import AiohttpSession
-
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, BotCommand, Message, BufferedInputFile
 
 from ai.ai_model import Model
 import services.event_service
@@ -63,6 +60,8 @@ async def timezone_selected(callback: CallbackQuery):
     offset = int(callback.data.split(":")[1])
     utc_offset = 3 + offset
 
+    await callback.answer()
+
     await callback.message.edit_reply_markup(reply_markup=None)
 
     try:
@@ -78,26 +77,41 @@ async def timezone_selected(callback: CallbackQuery):
 
 
 @router.message(F.text)
+@router.message(F.text)
 async def event_create(message: Message, model: Model):
     user_id = str(message.from_user.id)
 
     try:
-        res = await services.event_service.create_event(user_id, message.text, model)
-        if res.message:
-            await message.answer(res.message)
+        result = await services.event_service.create_event(user_id, message.text, model)
+
+        if result.message:
+            await message.answer(str(result.message))
             return
 
-        document = BufferedInputFile(res.ics_data, filename=res.filename)
-        await message.answer_document(document, caption="Готово! Нажми, чтобы добавить в календарь.")
+        if not result.ics_data or not result.filename:
+            raise ValueError("Сервис не вернул ICS-файл")
+
+        document = BufferedInputFile(result.ics_data, filename=result.filename)
+
+        await message.answer_document(document, caption="Готово! Жми! И событие добавится в календарь.")
+
     except Exception as err:
-        await message.answer("Ошибка в формировании события" + f"{type(err).__name__} {err}")
+        print("Ошибка обработки сообщения пользователя", user_id, f"{type(err).__name__}, {err}")
+        await message.answer("Произошла ошибка при обработке сообщения. Попробуй ещё раз позже.")
 
 
 async def bot_main(model: Model):
     session = AiohttpSession(proxy=PROXY_URL)
     bot = Bot(token=BOT_TOKEN, session=session)
+
+    await bot.set_my_commands([
+        BotCommand(
+            command="start",
+            description="Перезапустить бота"
+        )
+    ])
     dispatcher.include_router(router)
-    print('Бот запустился')
+
     await dispatcher.start_polling(bot, model=model)
 
 
